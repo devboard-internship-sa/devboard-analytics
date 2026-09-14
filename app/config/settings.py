@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     # --- STREAM NAME ---
     REDIS_URL: str
     STREAM_EVENTS_CORE: str = "stream:events:core"
-    ANALYTICS_GROUP_NAME: str = "analytics-integrations-group"
+    ANALYTICS_GROUP_NAME: str = "analytics-ingest-group"
     CONSUMER_NAME: str = Field(default_factory=generate_unique_consumer_name)
 
     DEVBOARD_ISSUE_TRACKER_URL: str

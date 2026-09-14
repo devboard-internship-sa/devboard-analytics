@@ -106,7 +106,7 @@ Interactive API docs (Swagger UI) will be available at `http://127.0.0.1:8005/do
 Start the background worker that reads events from the Redis Stream and lands them in MongoDB:
 
 ```bash
-
+py -m app.workers.ingest_worker
 ```
 
 ### 3. Start the Aggregation Worker

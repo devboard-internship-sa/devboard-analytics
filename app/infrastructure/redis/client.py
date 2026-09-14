@@ -33,9 +33,9 @@ class RedisService:
         )
 
     def create_group(
-        self, stream_name: str, group_name: str, start_id: str = "$"
+        self, stream_name: str, group_name: str, start_id: str = "0"
     ) -> bool:
-        """Creates a consumer group."""
+        """Creates a consumer group starting from the beginning of the stream."""
         try:
             self.redis_client.xgroup_create(
                 name=stream_name, groupname=group_name, id=start_id, mkstream=True
