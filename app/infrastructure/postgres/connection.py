@@ -4,7 +4,7 @@ from sqlalchemy.orm import DeclarativeBase
 from app.config.settings import settings
 
 engine = create_async_engine(
-    settings.DATABASE_URL,
+    settings.POSTGRES_DATABASE_URL,
     echo=settings.SQL_ECHO,
 )
 
@@ -21,7 +21,7 @@ class Base(DeclarativeBase):
     pass
 
 
-async def get_db():
+async def get_postgres_db():
     async with AsyncSessionLocal() as session:
         try:
             yield session

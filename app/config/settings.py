@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     SQL_ECHO: bool = Field(default=False)
 
     MONGO_DATABASE_URL: str
+    MONGO_DB_NAME: str
 
     # --- STREAM NAME ---
     REDIS_URL: str
@@ -30,7 +31,7 @@ class Settings(BaseSettings):
     CONSUMER_NAME: str = Field(default_factory=generate_unique_consumer_name)
 
     DEVBOARD_ISSUE_TRACKER_URL: str
-    
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
