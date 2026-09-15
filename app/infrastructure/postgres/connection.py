@@ -1,3 +1,5 @@
+from typing import AsyncGenerator
+
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -21,7 +23,8 @@ class Base(DeclarativeBase):
     pass
 
 
-async def get_postgres_db():
+async def get_postgres_db() -> AsyncGenerator[AsyncSession, None]:
+    """FastAPI dependency that yields an async database session."""
     async with AsyncSessionLocal() as session:
         try:
             yield session
@@ -29,3 +32,8 @@ async def get_postgres_db():
         except Exception:
             await session.rollback()
             raise
+
+
+async def close_postgres_connection() -> None:
+    """Disposes of the database engine pool on app shutdown."""
+    await engine.dispose()

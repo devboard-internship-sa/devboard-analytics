@@ -2,15 +2,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.config.internal import verify_internal_service_key
 from app.config.settings import settings
 from app.infrastructure.mongo.connection import (
     close_mongo_connection,
     connect_to_mongo,
-    get_mongo_db,
 )
+from app.infrastructure.postgres.connection import close_postgres_connection
+from app.routers.health import router as health_router
 
 
 @asynccontextmanager
@@ -19,6 +19,7 @@ async def lifespan(app: FastAPI):
     yield
 
     await close_mongo_connection()
+    await close_postgres_connection()
 
 
 app = FastAPI(title="DevBoard Analytics", lifespan=lifespan)
@@ -34,12 +35,9 @@ app.add_middleware(
 )
 
 
+app.include_router(health_router)
+
+
 @app.get("/", dependencies=[Depends(verify_internal_service_key)])
 def read_root():
     return {"message": "DevBoard Analytics Microservice Running"}
-
-
-@app.get("/api/health/mongo")
-async def mongo_health(db: AsyncIOMotorDatabase = Depends(get_mongo_db)):
-    await db.command("ping")
-    return {"status": "ok", "database": db.name}
