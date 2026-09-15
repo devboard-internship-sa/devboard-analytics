@@ -114,7 +114,7 @@ py -m app.workers.ingest_worker
 Start the background worker that reads newly landed MongoDB events and computes/updates the PostgreSQL report tables:
 
 ```bash
-
+py -m app.workers.aggregation_worker
 ```
 
 ---
