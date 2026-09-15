@@ -12,7 +12,7 @@ from app.infrastructure.mongo.connection import (
     connect_to_mongo,
     mongo_db,
 )
-from app.infrastructure.mongo.repository import MongoEventsRepository
+from app.infrastructure.mongo.repositories.events_repository import MongoEventsRepository
 from app.workers.base_redis_worker import BaseRedisStreamWorker
 from app.infrastructure.redis.client import RedisService
 from app.schemas.mongo_event import MongoEventDocument
