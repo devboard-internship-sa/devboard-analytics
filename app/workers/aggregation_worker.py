@@ -18,6 +18,7 @@ from app.infrastructure.postgres.connection import (
     AsyncSessionLocal,
     close_postgres_connection,
 )
+from app.services.process_event_dispatcher import ProcessEventDispatcher
 
 
 class AggregationWorker:
@@ -79,7 +80,8 @@ class AggregationWorker:
 
     async def process_event(self, session: AsyncSession, event: Dict[str, Any]) -> None:
         """Insert events into postgres tables"""
-        pass
+        process_event_dispatcher = ProcessEventDispatcher(session)
+        await process_event_dispatcher.process_event(event)
 
     async def stop(self):
         """Signal the worker loop to stop."""

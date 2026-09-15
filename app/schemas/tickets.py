@@ -1,0 +1,34 @@
+from datetime import datetime
+from typing import Optional
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
+
+
+class TicketSnapshotPayloadSchema(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    ticket_id: UUID
+    ticket_key: str
+    project_id: UUID
+    team_id: UUID
+    parent_id: Optional[UUID] = None
+    sprint_id: Optional[UUID] = None
+    status: str
+    priority: str
+    story_points: Optional[int] = None
+    assignee_id: Optional[UUID] = None
+    created_at: datetime
+
+
+class TicketStatusHistoryPayloadSchema(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    ticket_id: UUID
+    project_id: UUID
+    team_id: UUID
+    sprint_id: Optional[UUID] = None
+    from_status: Optional[str] = None
+    to_status: str
+    story_points: Optional[int] = None
+    changed_at: datetime
