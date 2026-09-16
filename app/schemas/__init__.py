@@ -6,6 +6,7 @@ from .tickets import (
     TicketSnapshotUpdatePayloadSchema,
     TicketStatusHistoryPayloadSchema,
 )
+from .user_activity import UserActivityRecordSchema
 
 __all__ = [
     "EventType",
@@ -14,4 +15,5 @@ __all__ = [
     "TicketSnapshotPayloadSchema",
     "TicketStatusHistoryPayloadSchema",
     "TicketSnapshotUpdatePayloadSchema",
+    "UserActivityRecordSchema",
 ]
