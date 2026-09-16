@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.logging import logger
 from app.infrastructure.postgres.repositories import (
+    SprintSnapshotRepository,
     TicketSnapshotRepository,
     TicketStatusHistoryRepository,
     UserActivitySummaryRepository,
@@ -13,6 +14,8 @@ from app.infrastructure.postgres.repositories import (
 from app.schemas import (
     EventType,
     MongoEventDocument,
+    SprintSnapshotRecordSchema,
+    SprintSnapshotUpdateSchema,
     TicketSnapshotPayloadSchema,
     TicketSnapshotUpdatePayloadSchema,
     TicketStatusHistoryPayloadSchema,
@@ -26,6 +29,7 @@ class ProcessEventDispatcher:
         self.ticket_snapshot_repo = TicketSnapshotRepository(session)
         self.ticket_status_history_repo = TicketStatusHistoryRepository(session)
         self.user_activity_repo = UserActivitySummaryRepository(session)
+        self.sprint_snapshot_repo = SprintSnapshotRepository(session)
 
     async def process_event(self, event: Dict[str, Any]):
         data = MongoEventDocument.model_validate(event)
@@ -38,6 +42,16 @@ class ProcessEventDispatcher:
             await self._handle_ticket_bulk_updated(data)
         elif data.event_type == EventType.TICKET_DELETED:
             await self._handle_ticket_deleted(data)
+        elif data.event_type == EventType.COMMENT_CREATED:
+            await self._handle_comment_created(data)
+
+        elif data.event_type == EventType.SPRINT_CREATED:
+            await self._handle_sprint_created(data)
+        elif data.event_type in (EventType.SPRINT_STARTED, EventType.SPRINT_COMPLETED):
+            await self._handle_sprint_transition(data)
+        elif data.event_type == EventType.SPRINT_DELETED:
+            await self._handle_sprint_deleted(data)
+
         else:
             logger.debug(f"Unhandled event type: {data.event_type}")
 
@@ -216,3 +230,61 @@ class ProcessEventDispatcher:
             )
 
             await self.user_activity_repo.record_activity(activity_data)
+
+    async def _handle_comment_created(self, data: MongoEventDocument) -> None:
+        """Record how many comments a user created per day."""
+        if data.actor_id:
+            changed_at = data.payload.get("created_at") or data.occurred_at
+            if isinstance(changed_at, str):
+                changed_at = datetime.fromisoformat(changed_at)
+
+            activity_data = UserActivityRecordSchema(
+                user_id=data.actor_id,
+                project_id=data.project_id,
+                team_id=data.team_id,
+                activity_date=changed_at.date(),
+                comments_added=1,
+            )
+
+            await self.user_activity_repo.record_activity(activity_data)
+
+    async def _handle_sprint_created(self, data: MongoEventDocument) -> None:
+        """Create sprint snapshot record."""
+        payload = data.payload.copy()
+        payload["team_id"] = data.team_id
+        payload["updated_at"] = payload.get("created_at") or data.occurred_at
+
+        sprint = SprintSnapshotRecordSchema.model_validate(payload)
+        await self.sprint_snapshot_repo.upsert(sprint)
+
+    async def _handle_sprint_deleted(self, data: MongoEventDocument) -> None:
+        """Soft delete sprint snapshot record."""
+        payload = data.payload.copy()
+        payload["updated_at"] = data.occurred_at
+        payload["deleted_at"] = data.occurred_at
+
+        sprint = SprintSnapshotUpdateSchema.model_validate(payload)
+        await self.sprint_snapshot_repo.update_partial(
+            sprint_id=payload.get("sprint_id"), data=sprint
+        )
+
+    async def _handle_sprint_transition(self, data: MongoEventDocument) -> None:
+        """Updates sprint snapshot metrics based on lifecycle transition (started vs completed)."""
+        payload = data.payload.copy()
+        sprint_id = payload.get("sprint_id")
+        if not sprint_id:
+            return
+
+        payload["updated_at"] = data.occurred_at
+
+        if data.event_type == EventType.SPRINT_STARTED:
+            payload[
+                "committed_points"
+            ] = await self.sprint_snapshot_repo.get_committed_points(sprint_id)
+        elif data.event_type == EventType.SPRINT_COMPLETED:
+            payload[
+                "completed_points"
+            ] = await self.sprint_snapshot_repo.get_completed_points(sprint_id)
+
+        sprint = SprintSnapshotUpdateSchema.model_validate(payload)
+        await self.sprint_snapshot_repo.update_partial(sprint_id=sprint_id, data=sprint)
