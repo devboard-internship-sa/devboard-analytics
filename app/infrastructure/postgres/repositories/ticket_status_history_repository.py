@@ -1,3 +1,4 @@
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.infrastructure.postgres.models import TicketStatusHistory
@@ -9,6 +10,10 @@ class TicketStatusHistoryRepository:
         self.db = db
 
     async def create(self, data: TicketStatusHistoryPayloadSchema) -> None:
-        ticket_history = TicketStatusHistory(**data.model_dump())
-        self.db.add(ticket_history)
-        await self.db.flush()
+        """Idempotently inserts a status transition record."""
+        query = (
+            insert(TicketStatusHistory)
+            .values(**data.model_dump())
+            .on_conflict_do_nothing(constraint="uq_ticket_status_transition")
+        )
+        await self.db.execute(query)

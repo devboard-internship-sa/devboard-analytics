@@ -19,6 +19,21 @@ class TicketSnapshotPayloadSchema(BaseModel):
     story_points: Optional[int] = None
     assignee_id: Optional[UUID] = None
     created_at: datetime
+    last_updated_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
+
+
+class TicketSnapshotUpdatePayloadSchema(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    parent_id: Optional[UUID] = None
+    sprint_id: Optional[UUID] = None
+    status: Optional[str] = None
+    priority: Optional[str] = None
+    story_points: Optional[int] = None
+    assignee_id: Optional[UUID] = None
+    last_updated_at: Optional[datetime] = None
+    deleted_at: Optional[datetime] = None
 
 
 class TicketStatusHistoryPayloadSchema(BaseModel):
