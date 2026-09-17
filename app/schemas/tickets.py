@@ -1,8 +1,15 @@
+import enum
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class TicketStatus(str, enum.Enum):
+    TO_DO = "to_do"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"
 
 
 class TicketSnapshotPayloadSchema(BaseModel):
@@ -47,3 +54,20 @@ class TicketStatusHistoryPayloadSchema(BaseModel):
     to_status: str
     story_points: Optional[int] = None
     changed_at: datetime
+
+
+class TicketExternalActivityPayloadSchema(BaseModel):
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    project_id: UUID
+    team_id: UUID
+
+    source: str
+    delivery_id: str
+
+    ticket_key: str
+    location: str
+    commit_sha: Optional[str] = Field(default=None)
+    commit_message: str = Field(validation_alias="message")
+    commit_url: str = Field(validation_alias="url")
+    occurred_at: datetime = Field(validation_alias="timestamp")

@@ -32,7 +32,15 @@ async def init_mongo_indexes(db: AsyncIOMotorDatabase) -> None:
 
 async def connect_to_mongo() -> None:
     """Instantiates the client and verifies connection with a ping."""
-    mongo_db.client = AsyncIOMotorClient(settings.MONGO_DATABASE_URL)
+    mongo_db.client = AsyncIOMotorClient(
+        settings.MONGO_DATABASE_URL,
+        maxIdleTimeMS=45000,  
+        socketTimeoutMS=20000,
+        connectTimeoutMS=20000,
+        serverSelectionTimeoutMS=10000,
+        retryWrites=True,
+        retryReads=True,
+    )
     mongo_db.db = mongo_db.client[settings.MONGO_DB_NAME]
 
     try:

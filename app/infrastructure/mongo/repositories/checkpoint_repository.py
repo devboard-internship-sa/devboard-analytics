@@ -20,3 +20,9 @@ class CheckpointRepository:
             {"$set": {"last_processed_id": last_id}},
             upsert=True,
         )
+
+    async def reset_checkpoint(
+        self, checkpoint_id: str = "postgres_checkpoint"
+    ) -> None:
+        """Deletes the checkpoint tracking progress for Postgres replay."""
+        await self.collection.delete_one({"_id": checkpoint_id})

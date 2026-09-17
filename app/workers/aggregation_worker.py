@@ -2,6 +2,7 @@ import asyncio
 from typing import Any, Dict
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pymongo.errors import AutoReconnect, NetworkTimeout
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config.logging import logger
@@ -73,6 +74,12 @@ class AggregationWorker:
                 last_processed_id = events[-1]["_id"]
                 await self.checkpoint_repo.update_checkpoint(last_processed_id)
                 logger.info(f"Advanced checkpoint to _id: {last_processed_id}")
+
+            except (AutoReconnect, NetworkTimeout) as net_err:
+                logger.warning(
+                    f"Transient Mongo network reset ({net_err}). Re-establishing connection in {self.poll_interval}s..."
+                )
+                await asyncio.sleep(self.poll_interval)
 
             except Exception as err:
                 logger.error(f"Error in aggregation worker loop: {err}", exc_info=True)

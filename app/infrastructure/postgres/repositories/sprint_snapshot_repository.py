@@ -44,7 +44,7 @@ class SprintSnapshotRepository:
         )
         await self.db.execute(query)
 
-    async def get_commited_points(self, sprint_id: uuid.UUID | str) -> int:
+    async def get_committed_points(self, sprint_id: uuid.UUID | str) -> int:
         """
         Returns the sum of story points for non-deleted tickets
         assigned to the sprint.

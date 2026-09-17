@@ -117,9 +117,25 @@ Start the background worker that reads newly landed MongoDB events and computes/
 py -m app.workers.aggregation_worker
 ```
 
+### 4. Start the Rollup Worker
+
+Start the background job that computes and upserts the daily `daily_project_snapshot` row for each project from current ticket state and status-history deltas:
+
+```bash
+python -m app.workers.daily_scheduler_worker
+```
+
+### 5. Run database rebuild & historical replay
+
+Executes a full disaster-recovery rebuild: truncates all computed PostgreSQL tables, resets the MongoDB progress checkpoint and replays all landing zone events from scratch in chronological order while reconstructing historical daily project snapshots:
+
+```bash
+python -m app.workers.rebuild_cli
+```
+
 ---
 
-### 4. Monitor and manage the Redis Event Stream
+## Monitor and manage the Redis Event Stream
 
 Connect to the Redis container:
 
