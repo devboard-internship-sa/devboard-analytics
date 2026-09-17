@@ -2,6 +2,7 @@ from .daily_project_snapshot import DailyProjectSnapshotSchema
 from .event_type_enum import EventType
 from .mongo_event import MongoEventDocument
 from .redis_event import RedisStreamEvent
+from .reports import SprintVelocityItemSchema
 from .sprint_snapshot import SprintSnapshotRecordSchema, SprintSnapshotUpdateSchema
 from .tickets import (
     TicketExternalActivityPayloadSchema,
@@ -25,4 +26,5 @@ __all__ = [
     "SprintSnapshotUpdateSchema",
     "TicketExternalActivityPayloadSchema",
     "DailyProjectSnapshotSchema",
+    "SprintVelocityItemSchema",
 ]

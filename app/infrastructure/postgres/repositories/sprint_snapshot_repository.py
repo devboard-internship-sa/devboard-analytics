@@ -1,11 +1,16 @@
 import uuid
+from typing import List, Optional
 
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.infrastructure.postgres.models import SprintSnapshot, TicketSnapshot
-from app.schemas import SprintSnapshotRecordSchema, SprintSnapshotUpdateSchema
+from app.schemas import (
+    SprintSnapshotRecordSchema,
+    SprintSnapshotUpdateSchema,
+    TicketStatus,
+)
 
 
 class SprintSnapshotRepository:
@@ -67,3 +72,56 @@ class SprintSnapshotRepository:
         )
         result = await self.db.scalar(query)
         return int(result or 0)
+
+    async def get_velocity_report(
+        self,
+        project_id: uuid.UUID,
+        sprint_id: Optional[uuid.UUID] = None,
+        limit: int = 10,
+    ) -> List[SprintSnapshot]:
+        """
+        Fetches completed points for a specific sprint or recent completed sprints.
+        If a specific active sprint is queried, computes live completed points from TicketSnapshot.
+        """
+        query = select(SprintSnapshot).where(
+            SprintSnapshot.project_id == project_id,
+            SprintSnapshot.deleted_at.is_(None),
+        )
+
+        if sprint_id:
+            query = query.where(SprintSnapshot.sprint_id == sprint_id)
+        else:
+            query = (
+                query.where(SprintSnapshot.status == "completed")
+                .order_by(
+                    SprintSnapshot.end_date.desc().nulls_last(),
+                    SprintSnapshot.created_at.desc(),
+                )
+                .limit(limit)
+            )
+
+        result = await self.db.execute(query)
+        sprints = list(result.scalars().all())
+
+        if not sprints:
+            return []
+
+        if sprint_id:
+            target_sprint = sprints[0]
+            if target_sprint.status != "completed":
+                points_query = select(
+                    func.coalesce(func.sum(TicketSnapshot.story_points), 0)
+                ).where(
+                    TicketSnapshot.sprint_id == target_sprint.sprint_id,
+                    func.lower(TicketSnapshot.status) == TicketStatus.DONE,
+                    TicketSnapshot.deleted_at.is_(None),
+                )
+                live_points = (await self.db.execute(points_query)).scalar_one()
+
+                self.db.expunge(target_sprint)
+                target_sprint.completed_points = int(live_points)
+
+            return [target_sprint]
+
+        sprints.reverse()
+        return sprints
