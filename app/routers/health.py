@@ -7,11 +7,16 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config.internal import verify_internal_service_key
 from app.infrastructure.mongo.connection import get_mongo_db
 from app.infrastructure.postgres.connection import get_postgres_db
 from app.infrastructure.redis.dependency import get_redis_client
 
-router = APIRouter(prefix="/api/health", tags=["Health"])
+router = APIRouter(
+    prefix="/api/health",
+    tags=["Health"],
+    dependencies=[Depends(verify_internal_service_key)],
+)
 
 
 @router.get("/")

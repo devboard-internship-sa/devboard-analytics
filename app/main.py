@@ -11,6 +11,7 @@ from app.infrastructure.mongo.connection import (
 )
 from app.infrastructure.postgres.connection import close_postgres_connection
 from app.routers.health import router as health_router
+from app.routers.reports import router as reports_router
 
 
 @asynccontextmanager
@@ -36,6 +37,7 @@ app.add_middleware(
 
 
 app.include_router(health_router)
+app.include_router(reports_router)
 
 
 @app.get("/", dependencies=[Depends(verify_internal_service_key)])
