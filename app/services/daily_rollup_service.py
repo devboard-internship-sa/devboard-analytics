@@ -17,12 +17,17 @@ class DailyRollupService:
         """
         Aggregates live ticket counts from TicketSnapshot and day-specific
         completions from TicketStatusHistory, upserting rows into DailyProjectSnapshot.
+        If target date is not the current day, it reconstructs ticket status from history.
         """
-        target_date = snapshot_date or datetime.now(timezone.utc).date()
+        today = datetime.now(timezone.utc).date()
+        target_date = snapshot_date or today
         logger.info(f"Running daily project rollup for date: {target_date}")
 
         # Fetch current ticket distribution per project
-        project_metrics = await self.repo.get_current_ticket_metrics()
+        if target_date == today:
+            project_metrics = await self.repo.get_current_ticket_metrics()
+        else:
+            project_metrics = await self.repo.get_ticket_metrics_for_date(target_date)
 
         # Fetch intraday completed points from status transitions
         completed_points_map = await self.repo.get_completed_points_for_date(
