@@ -1,3 +1,4 @@
+from .daily_project_snapshot_repository import DailyProjectSnapshotRepository
 from .sprint_snapshot_repository import SprintSnapshotRepository
 from .ticket_external_activity_repository import TicketExternalActivityRepository
 from .ticket_snapshot_repository import TicketSnapshotRepository
@@ -10,4 +11,5 @@ __all__ = [
     "UserActivitySummaryRepository",
     "SprintSnapshotRepository",
     "TicketExternalActivityRepository",
+    "DailyProjectSnapshotRepository",
 ]

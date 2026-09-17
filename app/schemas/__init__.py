@@ -1,3 +1,4 @@
+from .daily_project_snapshot import DailyProjectSnapshotSchema
 from .event_type_enum import EventType
 from .mongo_event import MongoEventDocument
 from .redis_event import RedisStreamEvent
@@ -6,12 +7,14 @@ from .tickets import (
     TicketExternalActivityPayloadSchema,
     TicketSnapshotPayloadSchema,
     TicketSnapshotUpdatePayloadSchema,
+    TicketStatus,
     TicketStatusHistoryPayloadSchema,
 )
 from .user_activity import UserActivityRecordSchema
 
 __all__ = [
     "EventType",
+    "TicketStatus",
     "MongoEventDocument",
     "RedisStreamEvent",
     "TicketSnapshotPayloadSchema",
@@ -21,4 +24,5 @@ __all__ = [
     "SprintSnapshotRecordSchema",
     "SprintSnapshotUpdateSchema",
     "TicketExternalActivityPayloadSchema",
+    "DailyProjectSnapshotSchema",
 ]

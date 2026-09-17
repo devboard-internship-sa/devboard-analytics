@@ -1,8 +1,15 @@
+import enum
 from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class TicketStatus(str, enum.Enum):
+    TO_DO = "to_do"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"
 
 
 class TicketSnapshotPayloadSchema(BaseModel):
