@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import update
+from sqlalchemy import literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -39,3 +39,25 @@ class TicketSnapshotRepository:
         )
 
         await self.db.execute(query)
+
+    async def check_ticket_key_exists(
+        self, ticket_key: str, project_id: uuid.UUID | str
+    ) -> bool:
+        """Checks if the ticket key mentioned in the git event actually exists."""
+        clean_project_id = (
+            project_id
+            if isinstance(project_id, uuid.UUID)
+            else uuid.UUID(str(project_id))
+        )
+        query = (
+            select(literal(True))
+            .where(
+                TicketSnapshot.ticket_key == ticket_key,
+                TicketSnapshot.project_id == clean_project_id,
+                TicketSnapshot.deleted_at.is_(None),
+            )
+            .limit(1)
+        )
+
+        result = await self.db.scalar(query)
+        return bool(result)

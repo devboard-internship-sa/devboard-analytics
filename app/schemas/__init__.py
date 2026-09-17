@@ -3,6 +3,7 @@ from .mongo_event import MongoEventDocument
 from .redis_event import RedisStreamEvent
 from .sprint_snapshot import SprintSnapshotRecordSchema, SprintSnapshotUpdateSchema
 from .tickets import (
+    TicketExternalActivityPayloadSchema,
     TicketSnapshotPayloadSchema,
     TicketSnapshotUpdatePayloadSchema,
     TicketStatusHistoryPayloadSchema,
@@ -19,4 +20,5 @@ __all__ = [
     "UserActivityRecordSchema",
     "SprintSnapshotRecordSchema",
     "SprintSnapshotUpdateSchema",
+    "TicketExternalActivityPayloadSchema",
 ]

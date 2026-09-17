@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Optional
 
 from sqlalchemy import DateTime, String, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
@@ -25,7 +26,8 @@ class TicketExternalActivity(Base):
     source: Mapped[str] = mapped_column(String(30), nullable=False)
     delivery_id: Mapped[str] = mapped_column(String(255), nullable=False, index=True)
 
-    commit_sha: Mapped[str] = mapped_column(String(255), nullable=False)
+    location: Mapped[str] = mapped_column(String(30), nullable=False)
+    commit_sha: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     commit_message: Mapped[str] = mapped_column(Text, nullable=False)
     commit_url: Mapped[str] = mapped_column(Text, nullable=False)
     occurred_at: Mapped[datetime] = mapped_column(
@@ -34,6 +36,9 @@ class TicketExternalActivity(Base):
 
     __table_args__ = (
         UniqueConstraint(
-            "ticket_key", "delivery_id", name="uq_ticket_external_activity_delivery"
+            "delivery_id",
+            "ticket_key",
+            "commit_url",
+            name="uq_ticket_external_activity_delivery",
         ),
     )

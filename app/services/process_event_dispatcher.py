@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config.logging import logger
 from app.infrastructure.postgres.repositories import (
     SprintSnapshotRepository,
+    TicketExternalActivityRepository,
     TicketSnapshotRepository,
     TicketStatusHistoryRepository,
     UserActivitySummaryRepository,
@@ -16,6 +17,7 @@ from app.schemas import (
     MongoEventDocument,
     SprintSnapshotRecordSchema,
     SprintSnapshotUpdateSchema,
+    TicketExternalActivityPayloadSchema,
     TicketSnapshotPayloadSchema,
     TicketSnapshotUpdatePayloadSchema,
     TicketStatusHistoryPayloadSchema,
@@ -30,6 +32,7 @@ class ProcessEventDispatcher:
         self.ticket_status_history_repo = TicketStatusHistoryRepository(session)
         self.user_activity_repo = UserActivitySummaryRepository(session)
         self.sprint_snapshot_repo = SprintSnapshotRepository(session)
+        self.ticket_external_activity_repo = TicketExternalActivityRepository(session)
 
     async def process_event(self, event: Dict[str, Any]):
         data = MongoEventDocument.model_validate(event)
@@ -51,6 +54,14 @@ class ProcessEventDispatcher:
             await self._handle_sprint_transition(data)
         elif data.event_type == EventType.SPRINT_DELETED:
             await self._handle_sprint_deleted(data)
+
+        elif data.event_type in (
+            EventType.GITHUB_PUSH,
+            EventType.GITHUB_PULL_REQUEST,
+            EventType.GITLAB_PUSH,
+            EventType.GITLAB_MERGE_REQUEST,
+        ):
+            await self._handle_git_event(data)
 
         else:
             logger.debug(f"Unhandled event type: {data.event_type}")
@@ -288,3 +299,43 @@ class ProcessEventDispatcher:
 
         sprint = SprintSnapshotUpdateSchema.model_validate(payload)
         await self.sprint_snapshot_repo.update_partial(sprint_id=sprint_id, data=sprint)
+
+    async def _handle_git_event(self, data: MongoEventDocument) -> None:
+        """
+        Records tickets mentioned in Git push / PR / MR events
+        if they exist in TicketSnapshot.
+        """
+        payload = data.payload or {}
+        ticket_contexts = payload.get("ticket_contexts") or []
+
+        delivery_id = payload.get("delivery_id")
+        if not delivery_id or not isinstance(ticket_contexts, list):
+            return
+
+        for context in ticket_contexts:
+            if not isinstance(context, dict):
+                continue
+
+            ticket_key = context.get("ticket_key")
+            if not ticket_key:
+                continue
+
+            # Verify that the ticket belongs to this project in the snapshot table
+            exists = await self.ticket_snapshot_repo.check_ticket_key_exists(
+                ticket_key=ticket_key, project_id=data.project_id
+            )
+            if not exists:
+                continue
+
+            activity_data = {
+                **context,
+                "project_id": data.project_id,
+                "team_id": data.team_id,
+                "source": data.source,
+                "delivery_id": delivery_id,
+            }
+
+            activity_record = TicketExternalActivityPayloadSchema.model_validate(
+                activity_data
+            )
+            await self.ticket_external_activity_repo.create(activity_record)
