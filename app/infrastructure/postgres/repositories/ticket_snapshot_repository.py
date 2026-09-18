@@ -1,4 +1,5 @@
 import uuid
+from typing import Optional
 
 from sqlalchemy import literal, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -61,3 +62,14 @@ class TicketSnapshotRepository:
 
         result = await self.db.scalar(query)
         return bool(result)
+
+    async def get_ticket_by_id(
+        self, ticket_id: uuid.UUID | str
+    ) -> Optional[TicketSnapshot]:
+        """Retrieves an active ticket snapshot by its UUID."""
+        query = select(TicketSnapshot).where(
+            TicketSnapshot.ticket_id == ticket_id,
+            TicketSnapshot.deleted_at.is_(None),
+        )
+        result = await self.db.execute(query)
+        return result.scalar_one_or_none()

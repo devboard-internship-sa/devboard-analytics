@@ -1,3 +1,9 @@
+from .activity_feed import (
+    ActivityFeedItem,
+    PaginatedActivityFeedResponse,
+    PaginatedTicketActivityResponse,
+    TicketActivityItem,
+)
 from .daily_project_snapshot import DailyProjectSnapshotSchema
 from .event_type_enum import EventType
 from .mongo_event import MongoEventDocument
@@ -46,4 +52,8 @@ __all__ = [
     "UserActivityReportResponse",
     "BurndownPointSchema",
     "BurndownReportResponse",
+    "ActivityFeedItem",
+    "PaginatedActivityFeedResponse",
+    "TicketActivityItem",
+    "PaginatedTicketActivityResponse",
 ]

@@ -1,3 +1,4 @@
+import uuid
 from typing import Any, Dict, List
 
 from bson import ObjectId
@@ -25,3 +26,27 @@ class MongoEventsRepository:
         cursor = self.collection.find(query).sort("_id", 1).limit(batch_size)
 
         return await cursor.to_list(length=batch_size)
+
+    async def get_project_events(
+        self, project_id: uuid.UUID | str, limit: int = 20, skip: int = 0
+    ) -> List[Dict[str, Any]]:
+        """
+        Fetches paginated events for a specific project sorted most recent first.
+        """
+        query = {"project_id": str(project_id)}
+
+        cursor = (
+            self.collection.find(query).sort("occurred_at", -1).skip(skip).limit(limit)
+        )
+
+        documents = await cursor.to_list(length=limit)
+
+        for doc in documents:
+            if "_id" in doc:
+                doc["id"] = str(doc.pop("_id"))
+
+        return documents
+
+    async def count_project_events(self, project_id: uuid.UUID | str) -> int:
+        """Returns the total number of events recorded for a project."""
+        return await self.collection.count_documents({"project_id": str(project_id)})

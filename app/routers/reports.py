@@ -18,7 +18,7 @@ from app.services.reports_service import ReportsService
 router = APIRouter(
     prefix="/api/reports",
     tags=["Reports"],
-    # dependencies=[Depends(verify_internal_service_key)],
+    dependencies=[Depends(verify_internal_service_key)],
 )
 
 
