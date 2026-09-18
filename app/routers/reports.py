@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config.internal import verify_internal_service_key
 from app.infrastructure.postgres.connection import get_postgres_db
 from app.schemas import (
+    BurndownReportResponse,
     DailyProjectSummaryItemSchema,
     SprintVelocityItemSchema,
     UserActivityReportResponse,
@@ -23,7 +24,7 @@ router = APIRouter(
 
 @router.get("/velocity/", response_model=List[SprintVelocityItemSchema])
 async def get_velocity_report(
-    project_id: uuid.UUID = Query(),
+    project_id: uuid.UUID = Query(...),
     sprint_id: Optional[uuid.UUID] = Query(None),
     limit: int = Query(10, ge=1, le=50),
     db: AsyncSession = Depends(get_postgres_db),
@@ -42,7 +43,7 @@ async def get_velocity_report(
 
 @router.get("/project-summary/", response_model=List[DailyProjectSummaryItemSchema])
 async def get_daily_project_summary(
-    project_id: uuid.UUID = Query(),
+    project_id: uuid.UUID = Query(...),
     db: AsyncSession = Depends(get_postgres_db),
 ) -> List[DailyProjectSummaryItemSchema]:
     """
@@ -66,3 +67,17 @@ async def get_user_activity_report(
     If date range is omited, it fetches the last 30 days."""
     service = ReportsService(db)
     return await service.get_activity_report(project_id, user_id, since, until)
+
+
+@router.get("/burndown/", response_model=BurndownReportResponse)
+async def get_burndown_report(
+    project_id: uuid.UUID = Query(...),
+    sprint_id: uuid.UUID = Query(...),
+    db: AsyncSession = Depends(get_postgres_db),
+):
+    """
+    Computes daily burndown time-series including actual remaining points
+    and linear ideal burndown slope for a specific sprint.
+    """
+    service = ReportsService(db)
+    return await service.get_burndown_report(project_id, sprint_id)

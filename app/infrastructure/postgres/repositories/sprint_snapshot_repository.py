@@ -1,14 +1,20 @@
 import uuid
-from typing import List, Optional
+from datetime import date
+from typing import Dict, List, Optional
 
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.infrastructure.postgres.models import SprintSnapshot, TicketSnapshot
+from app.infrastructure.postgres.models import (
+    SprintSnapshot,
+    TicketSnapshot,
+    TicketStatusHistory,
+)
 from app.schemas import (
     SprintSnapshotRecordSchema,
     SprintSnapshotUpdateSchema,
+    SprintStatus,
     TicketStatus,
 )
 
@@ -67,7 +73,7 @@ class SprintSnapshotRepository:
         """
         query = select(func.coalesce(func.sum(TicketSnapshot.story_points), 0)).where(
             TicketSnapshot.sprint_id == sprint_id,
-            TicketSnapshot.status == "done",
+            TicketSnapshot.status == TicketStatus.DONE,
             TicketSnapshot.deleted_at.is_(None),
         )
         result = await self.db.scalar(query)
@@ -92,7 +98,7 @@ class SprintSnapshotRepository:
             query = query.where(SprintSnapshot.sprint_id == sprint_id)
         else:
             query = (
-                query.where(SprintSnapshot.status == "completed")
+                query.where(SprintSnapshot.status == SprintStatus.COMPLETED)
                 .order_by(
                     SprintSnapshot.end_date.desc().nulls_last(),
                     SprintSnapshot.created_at.desc(),
@@ -108,7 +114,7 @@ class SprintSnapshotRepository:
 
         if sprint_id:
             target_sprint = sprints[0]
-            if target_sprint.status != "completed":
+            if target_sprint.status != SprintStatus.COMPLETED:
                 points_query = select(
                     func.coalesce(func.sum(TicketSnapshot.story_points), 0)
                 ).where(
@@ -125,3 +131,47 @@ class SprintSnapshotRepository:
 
         sprints.reverse()
         return sprints
+
+    async def get_sprint_by_id(
+        self, project_id: uuid.UUID, sprint_id: uuid.UUID
+    ) -> Optional[SprintSnapshot]:
+        """Retrieves a single sprint snapshot by project and sprint ID."""
+        query = select(SprintSnapshot).where(
+            SprintSnapshot.project_id == project_id,
+            SprintSnapshot.sprint_id == sprint_id,
+            SprintSnapshot.deleted_at.is_(None),
+        )
+
+        result = await self.db.execute(query)
+        return result.scalar_one_or_none()
+
+    async def get_sprint_daily_completions(
+        self, sprint_id: uuid.UUID
+    ) -> Dict[date, int]:
+        """Aggregates net story points completed per calendar day for the sprint."""
+        # Find the earliest or latest definitive 'done' transition per ticket
+        subq = (
+            select(
+                TicketStatusHistory.ticket_id,
+                TicketStatusHistory.story_points,
+                func.date(TicketStatusHistory.changed_at).label("done_date"),
+            )
+            .where(
+                TicketStatusHistory.sprint_id == sprint_id,
+                func.lower(TicketStatusHistory.to_status) == TicketStatus.DONE,
+            )
+            .distinct(TicketStatusHistory.ticket_id)
+            .order_by(
+                TicketStatusHistory.ticket_id,
+                TicketStatusHistory.changed_at.desc(),
+            )
+            .subquery()
+        )
+
+        query = select(
+            subq.c.done_date,
+            func.coalesce(func.sum(subq.c.story_points), 0).label("points"),
+        ).group_by(subq.c.done_date)
+
+        result = await self.db.execute(query)
+        return {row.done_date: int(row.points) for row in result.all()}

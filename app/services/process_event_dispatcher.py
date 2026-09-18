@@ -20,6 +20,7 @@ from app.schemas import (
     TicketExternalActivityPayloadSchema,
     TicketSnapshotPayloadSchema,
     TicketSnapshotUpdatePayloadSchema,
+    TicketStatus,
     TicketStatusHistoryPayloadSchema,
     UserActivityRecordSchema,
 )
@@ -227,7 +228,7 @@ class ProcessEventDispatcher:
         )
         await self.ticket_status_history_repo.create(ticket_history)
 
-        if status_change.get("new") == "done":
+        if status_change.get("new") == TicketStatus.DONE:
             if isinstance(changed_at, str):
                 changed_at = datetime.fromisoformat(changed_at)
 

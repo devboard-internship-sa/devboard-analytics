@@ -46,3 +46,27 @@ class UserActivityReportResponse(BaseModel):
     since: date
     until: date
     users: List[UserActivityTotals]
+
+
+# --- BURNDOWN REPORT ---
+
+
+class BurndownPointSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    date: date
+    remaining_points: Optional[int] = None
+    ideal_points: float
+
+
+class BurndownReportResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    project_id: uuid.UUID
+    sprint_id: uuid.UUID
+    sprint_name: str
+    status: str
+    total_points: int
+    start_date: date
+    end_date: date
+    data: List[BurndownPointSchema]
