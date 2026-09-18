@@ -1,3 +1,8 @@
+import uuid
+from datetime import date
+from typing import List, Optional
+
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,3 +43,30 @@ class UserActivitySummaryRepository:
         )
 
         await self.db.execute(upsert_query)
+
+    async def get_activity_summaries(
+        self,
+        project_id: uuid.UUID,
+        since_date: date,
+        until_date,
+        user_id: Optional[uuid.UUID] = None,
+    ) -> List[UserActivitySummary]:
+        """Fetches the ticket and commont count for users from a project
+        in a date range."""
+        query = (
+            select(UserActivitySummary)
+            .where(
+                UserActivitySummary.project_id == project_id,
+                UserActivitySummary.activity_date >= since_date,
+                UserActivitySummary.activity_date <= until_date,
+            )
+            .order_by(
+                UserActivitySummary.user_id, UserActivitySummary.activity_date.asc()
+            )
+        )
+
+        if user_id:
+            query = query.where(UserActivitySummary.user_id == user_id)
+
+        result = await self.db.execute(query)
+        return list(result.scalars().all())

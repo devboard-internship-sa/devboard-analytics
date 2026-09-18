@@ -1,8 +1,15 @@
+import enum
 from datetime import date, datetime
 from typing import Optional
 from uuid import UUID
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
+
+
+class SprintStatus(str, enum.Enum):
+    PLANNED = "planned"
+    ACTIVE = "active"
+    COMPLETED = "completed"
 
 
 class SprintSnapshotRecordSchema(BaseModel):

@@ -1,9 +1,27 @@
+from .activity_feed import (
+    ActivityFeedItem,
+    PaginatedActivityFeedResponse,
+    PaginatedTicketActivityResponse,
+    TicketActivityItem,
+)
 from .daily_project_snapshot import DailyProjectSnapshotSchema
 from .event_type_enum import EventType
 from .mongo_event import MongoEventDocument
 from .redis_event import RedisStreamEvent
-from .reports import SprintVelocityItemSchema
-from .sprint_snapshot import SprintSnapshotRecordSchema, SprintSnapshotUpdateSchema
+from .reports import (
+    BurndownPointSchema,
+    BurndownReportResponse,
+    DailyProjectSummaryItemSchema,
+    DailyUserActivityItem,
+    SprintVelocityItemSchema,
+    UserActivityReportResponse,
+    UserActivityTotals,
+)
+from .sprint_snapshot import (
+    SprintSnapshotRecordSchema,
+    SprintSnapshotUpdateSchema,
+    SprintStatus,
+)
 from .tickets import (
     TicketExternalActivityPayloadSchema,
     TicketSnapshotPayloadSchema,
@@ -16,6 +34,7 @@ from .user_activity import UserActivityRecordSchema
 __all__ = [
     "EventType",
     "TicketStatus",
+    "SprintStatus",
     "MongoEventDocument",
     "RedisStreamEvent",
     "TicketSnapshotPayloadSchema",
@@ -27,4 +46,14 @@ __all__ = [
     "TicketExternalActivityPayloadSchema",
     "DailyProjectSnapshotSchema",
     "SprintVelocityItemSchema",
+    "DailyProjectSummaryItemSchema",
+    "DailyUserActivityItem",
+    "UserActivityTotals",
+    "UserActivityReportResponse",
+    "BurndownPointSchema",
+    "BurndownReportResponse",
+    "ActivityFeedItem",
+    "PaginatedActivityFeedResponse",
+    "TicketActivityItem",
+    "PaginatedTicketActivityResponse",
 ]
