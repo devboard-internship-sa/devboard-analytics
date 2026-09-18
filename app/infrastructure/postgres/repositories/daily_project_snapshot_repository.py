@@ -1,6 +1,6 @@
 import uuid
 from datetime import date, datetime, time, timezone
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -145,3 +145,24 @@ class DailyProjectSnapshotRepository:
         result = await self.db.execute(query)
 
         return {project_id: int(points) for project_id, points in result.all()}
+
+    async def get_project_summary(
+        self, project_id: uuid.UUID, limit: Optional[int] = 7
+    ) -> List[DailyProjectSnapshot]:
+        """Fetches current ticket counts and story points completed for the project
+        for the last n days."""
+        query = (
+            select(DailyProjectSnapshot)
+            .where(DailyProjectSnapshot.project_id == project_id)
+            .order_by(DailyProjectSnapshot.snapshot_date.desc())
+            .limit(limit)
+        )
+
+        result = await self.db.execute(query)
+        project_summary = list(result.scalars().all())
+
+        if not project_summary:
+            return []
+
+        project_summary.reverse()
+        return project_summary
