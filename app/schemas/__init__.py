@@ -3,6 +3,7 @@ from .activity_feed import (
     PaginatedActivityFeedResponse,
     PaginatedTicketActivityResponse,
     TicketActivityItem,
+    TicketExternalPayloadSchema,
 )
 from .daily_project_snapshot import DailyProjectSnapshotSchema
 from .event_type_enum import EventType
@@ -56,4 +57,5 @@ __all__ = [
     "PaginatedActivityFeedResponse",
     "TicketActivityItem",
     "PaginatedTicketActivityResponse",
+    "TicketExternalPayloadSchema",
 ]

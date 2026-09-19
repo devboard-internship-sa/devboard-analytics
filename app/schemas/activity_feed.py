@@ -25,6 +25,15 @@ class PaginatedActivityFeedResponse(BaseModel):
     items: List[ActivityFeedItem]
 
 
+class TicketExternalPayloadSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    source: str
+    location: str
+    commit_sha: Optional[str] = None
+    commit_message: Optional[str] = None
+
+
 class TicketActivityItem(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
