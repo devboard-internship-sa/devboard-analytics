@@ -50,3 +50,18 @@ class MongoEventsRepository:
     async def count_project_events(self, project_id: uuid.UUID | str) -> int:
         """Returns the total number of events recorded for a project."""
         return await self.collection.count_documents({"project_id": str(project_id)})
+
+    async def get_ticket_events(
+        self, ticket_id: uuid.UUID | str
+    ) -> List[Dict[str, Any]]:
+        """Fetches all domain events associated with the given ticket ID."""
+        cursor = self.collection.find({"ticket_ids": str(ticket_id)}).sort(
+            "occurred_at", -1
+        )
+        documents = await cursor.to_list(length=None)
+
+        for doc in documents:
+            if "_id" in doc:
+                doc["id"] = str(doc.pop("_id"))
+
+        return documents

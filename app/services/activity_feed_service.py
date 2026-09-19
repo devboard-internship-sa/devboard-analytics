@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import HTTPException, status
@@ -9,38 +10,48 @@ from app.infrastructure.mongo.repositories import MongoEventsRepository
 from app.infrastructure.postgres.repositories import (
     TicketExternalActivityRepository,
     TicketSnapshotRepository,
-    TicketStatusHistoryRepository,
 )
 from app.schemas import (
     ActivityFeedItem,
     EventType,
+    MongoEventDocument,
     PaginatedActivityFeedResponse,
     PaginatedTicketActivityResponse,
     TicketActivityItem,
+    TicketExternalPayloadSchema,
 )
+
+ALLOWED_TICKET_EVENT_TYPES = {
+    EventType.TICKET_CREATED,
+    EventType.TICKET_UPDATED,
+    EventType.TICKET_BULK_UPDATED,
+    EventType.TICKET_DELETED,
+    EventType.COMMENT_CREATED,
+}
+
+
+def _to_utc(dt: datetime) -> datetime:
+    """Ensures datetime comparisons are timezone-aware and comparable."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 class ActivityFeedService:
     def __init__(
         self,
-        mongo_db: Optional[AsyncIOMotorDatabase] = None,
+        mongo_db: AsyncIOMotorDatabase,
         pg_session: Optional[AsyncSession] = None,
     ):
-        self.mongo_repo = (
-            MongoEventsRepository(mongo_db) if mongo_db is not None else None
-        )
-        self.ticket_repo = (
-            TicketSnapshotRepository(pg_session) if pg_session is not None else None
-        )
-        self.status_repo = (
-            TicketStatusHistoryRepository(pg_session)
-            if pg_session is not None
-            else None
-        )
+        self.mongo_repo = MongoEventsRepository(mongo_db)
+
         self.external_repo = (
             TicketExternalActivityRepository(pg_session)
             if pg_session is not None
             else None
+        )
+        self.ticket_repo = (
+            TicketSnapshotRepository(pg_session) if pg_session is not None else None
         )
 
     async def get_project_activity_feed(
@@ -51,10 +62,6 @@ class ActivityFeedService:
     ) -> PaginatedActivityFeedResponse:
         """Fetches paginated project events from MongoDB and formats them into an
         activity feed."""
-        if not self.mongo_repo:
-            raise RuntimeError(
-                "MongoDB repository not initialized for project activity feed."
-            )
 
         raw_events = await self.mongo_repo.get_project_events(
             project_id=project_id, limit=limit, skip=skip
@@ -95,9 +102,9 @@ class ActivityFeedService:
         limit: int = 20,
         skip: int = 0,
     ) -> PaginatedTicketActivityResponse:
-        """Returns ticket status transitions and external git activities sorted newest first."""
-
-        if not (self.ticket_repo and self.status_repo and self.external_repo):
+        """Returns ticket domain events from Mongo and external git activity
+        from Postgres, sorted newest first."""
+        if not (self.ticket_repo and self.external_repo):
             raise RuntimeError(
                 "Postgres repositories not initialized for ticket activity feed."
             )
@@ -109,60 +116,71 @@ class ActivityFeedService:
                 detail="Ticket not found.",
             )
 
-        status_history = await self.status_repo.get_by_ticket_id(ticket_id)
+        raw_mongo_events = await self.mongo_repo.get_ticket_events(ticket_id)
         external_activities = await self.external_repo.get_by_ticket_key(
             ticket.ticket_key
         )
 
         items = []
 
-        # Format status transitions
-        for hist in status_history:
-            from_st = hist.from_status or "none"
-            to_st = hist.to_status
+        # Filter and parse Mongo domain events
+        for raw_event in raw_mongo_events:
+            event = MongoEventDocument.model_validate(raw_event)
+            if event.event_type not in ALLOWED_TICKET_EVENT_TYPES:
+                continue
+
+            payload = event.payload or {}
+
+            if event.event_type == EventType.TICKET_BULK_UPDATED:
+                items_list = payload.pop("items", [])
+
+                target_item = None
+                for item in items_list:
+                    if isinstance(item, dict) and str(
+                        item.get("ticket_id") == str(ticket_id)
+                    ):
+                        target_item = item
+
+                if not target_item:
+                    continue
+
+                payload = {**payload, **target_item}
+
             items.append(
                 TicketActivityItem(
-                    id=str(hist.id),
-                    event_type="ticket.status_changed",
-                    title=f"Status changed to {to_st}",
-                    body=f"Moved from {from_st} to {to_st}",
-                    occurred_at=hist.changed_at,
-                    payload={
-                        "from_status": hist.from_status,
-                        "to_status": hist.to_status,
-                        "story_points": hist.story_points,
-                        "sprint_id": str(hist.sprint_id) if hist.sprint_id else None,
-                    },
+                    id=str(raw_event.get("id", raw_event.get("_id", ""))),
+                    event_type=event.event_type,
+                    actor_id=event.actor_id,
+                    title=payload.get("title") or event.event_type,
+                    body=payload.get("body") or "",
+                    occurred_at=_to_utc(event.occurred_at),
+                    payload=payload,
                 )
             )
 
         # Format external activities (Git commits, PRs, MRs)
         for ext in external_activities:
             url = ext.commit_url
-            activity_type = (ext.activity_type or "git").replace("_", " ").title()
+            source = ext.source.capitalize()
+            location = ext.location.replace("_", " ").lower()
 
-            # Construct message with the direct link embedded in the body
-            body_parts = [f"Mentioned in {activity_type.lower()}"]
-            if ext.commit_message:
-                first_line = ext.commit_message.strip().splitlines()[0]
-                body_parts.append(f'"{first_line}"')
-            if url:
-                body_parts.append(url)
-
-            body = " — ".join(body_parts)
+            external_payload = TicketExternalPayloadSchema(
+                source=ext.source,
+                location=ext.location,
+                commit_sha=ext.commit_sha,
+                commit_message=ext.commit_message,
+            )
 
             items.append(
                 TicketActivityItem(
                     id=str(ext.id),
-                    event_type=ext.activity_type,
+                    event_type=f"{ext.source}.{ext.location}",
                     actor_id=None,
-                    title=f"Mentioned in {activity_type}",
-                    body=body,
-                    occurred_at=ext.occurred_at,
+                    title=f"Mentioned in {source}",
+                    body=f"Mentioned in {source} {location}: {url}",
+                    occurred_at=_to_utc(ext.occurred_at),
                     external_url=url,
-                    payload={
-                        "commit_sha": ext.commit_sha,
-                    },
+                    payload=external_payload.model_dump(),
                 )
             )
 
