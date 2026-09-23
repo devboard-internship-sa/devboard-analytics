@@ -10,9 +10,9 @@ from app.infrastructure.postgres.connection import get_postgres_db
 from app.schemas import (
     BurndownReportResponse,
     DailyProjectSummaryItemSchema,
-    SprintVelocityItemSchema,
     UserActivityReportResponse,
 )
+from app.schemas.reports import PaginatedVelocityReportResponse
 from app.services.reports_service import ReportsService
 
 router = APIRouter(
@@ -22,22 +22,27 @@ router = APIRouter(
 )
 
 
-@router.get("/velocity/", response_model=List[SprintVelocityItemSchema])
+@router.get("/velocity/", response_model=PaginatedVelocityReportResponse)
 async def get_velocity_report(
     project_id: uuid.UUID = Query(...),
     sprint_id: Optional[uuid.UUID] = Query(None),
     limit: int = Query(10, ge=1, le=50),
+    offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_postgres_db),
-) -> List[SprintVelocityItemSchema]:
+) -> PaginatedVelocityReportResponse:
     """
     Returns completed story points per sprint for velocity tracking.
-    Fetches a single sprint (computed live if active) or a series of completed sprints.
+    Fetches a single sprint (computed live if active) or paginated completed sprints.
     """
     service = ReportsService(db)
-    return await service.get_velocity_report(
+    items, total = await service.get_velocity_report(
         project_id=project_id,
         sprint_id=sprint_id,
         limit=limit,
+        offset=offset,
+    )
+    return PaginatedVelocityReportResponse(
+        items=items, total=total, limit=limit, offset=offset
     )
 
 
