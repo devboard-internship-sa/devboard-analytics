@@ -1,6 +1,6 @@
 import uuid
 from datetime import date, datetime, timedelta, timezone
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,14 +34,16 @@ class ReportsService:
         project_id: uuid.UUID,
         sprint_id: Optional[uuid.UUID] = None,
         limit: int = 10,
-    ) -> List[SprintVelocityItemSchema]:
-        sprints = await self.sprint_repo.get_velocity_report(
+        offset: int = 0,
+    ) -> Tuple[List[SprintVelocityItemSchema], int]:
+        sprints, total = await self.sprint_repo.get_velocity_report(
             project_id=project_id,
             sprint_id=sprint_id,
             limit=limit,
+            offset=offset,
         )
 
-        return [
+        items = [
             SprintVelocityItemSchema(
                 sprint_id=sprint.sprint_id,
                 sprint_name=sprint.name,
@@ -49,6 +51,8 @@ class ReportsService:
             )
             for sprint in sprints
         ]
+
+        return items, total
 
     async def get_project_summary_report(
         self, project_id: uuid.UUID

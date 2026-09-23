@@ -13,6 +13,13 @@ class SprintVelocityItemSchema(BaseModel):
     completed_points: int
 
 
+class PaginatedVelocityReportResponse(BaseModel):
+    items: List[SprintVelocityItemSchema]
+    total: int
+    limit: int
+    offset: int
+
+
 class DailyProjectSummaryItemSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

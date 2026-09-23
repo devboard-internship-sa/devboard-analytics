@@ -1,6 +1,6 @@
 import uuid
 from datetime import date
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
@@ -84,7 +84,8 @@ class SprintSnapshotRepository:
         project_id: uuid.UUID,
         sprint_id: Optional[uuid.UUID] = None,
         limit: int = 10,
-    ) -> List[SprintSnapshot]:
+        offset: int = 0,
+    ) -> Tuple[List[SprintSnapshot], int]:
         """
         Fetches completed points for a specific sprint or recent completed sprints.
         If a specific active sprint is queried, computes live completed points from TicketSnapshot.
@@ -104,13 +105,14 @@ class SprintSnapshotRepository:
                     SprintSnapshot.created_at.desc(),
                 )
                 .limit(limit)
+                .offset(offset)
             )
 
         result = await self.db.execute(query)
         sprints = list(result.scalars().all())
 
         if not sprints:
-            return []
+            return [], 0
 
         if sprint_id:
             target_sprint = sprints[0]
@@ -127,10 +129,17 @@ class SprintSnapshotRepository:
                 self.db.expunge(target_sprint)
                 target_sprint.completed_points = int(live_points)
 
-            return [target_sprint]
+            return [target_sprint], 1
+
+        count_query = select(func.count()).where(
+            SprintSnapshot.project_id == project_id,
+            SprintSnapshot.deleted_at.is_(None),
+            SprintSnapshot.status == SprintStatus.COMPLETED,
+        )
+        total = (await self.db.execute(count_query)).scalar_one()
 
         sprints.reverse()
-        return sprints
+        return sprints, total
 
     async def get_sprint_by_id(
         self, project_id: uuid.UUID, sprint_id: uuid.UUID
