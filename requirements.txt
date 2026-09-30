@@ -40,7 +40,6 @@ PyJWT==2.15.1
 pymongo==4.18.1
 python-dotenv==1.2.3
 python-multipart==0.0.32
-pywin32==312
 redis==8.1.0
 referencing==0.37.0
 requests==2.34.2
