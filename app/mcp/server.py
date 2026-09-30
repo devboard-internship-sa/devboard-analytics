@@ -3,8 +3,10 @@ from contextlib import asynccontextmanager
 from datetime import date
 from typing import Optional
 
+import httpx
 from mcp.server import MCPServer
 
+from app.config.settings import settings
 from app.infrastructure.postgres.connection import AsyncSessionLocal
 from app.services.reports_service import ReportsService
 
@@ -80,3 +82,19 @@ async def get_activity_report(
             until=date.fromisoformat(until) if until else None,
         )
         return result.model_dump(mode="json")
+
+
+@mcp.tool()
+async def get_project_members(project_id: str) -> dict:
+    """Returns all members of a project with their names.
+    Use to resolve user IDs to names when showing activity or contributions."""
+    async with httpx.AsyncClient() as client:
+        response = await client.get(
+            f"{settings.DEVBOARD_ISSUE_TRACKER_URL}/api/projects/{project_id}/members/internal/",
+            headers={
+                "X-Internal-Service-Key": settings.INTERNAL_SERVICE_SECRET.get_secret_value()
+            },
+        )
+        response.raise_for_status()
+        members = response.json()
+        return {m["id"]: m["name"] for m in members}

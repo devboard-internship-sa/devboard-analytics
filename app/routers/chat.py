@@ -9,8 +9,10 @@ from app.services.chat_service import ChatService
 router = APIRouter(
     prefix="/api/chat",
     tags=["chat"],
-    #dependencies=[Depends(verify_internal_service_key)],
+    dependencies=[Depends(verify_internal_service_key)],
 )
+
+chat_service = ChatService()
 
 
 @router.post(
@@ -20,6 +22,5 @@ router = APIRouter(
 )
 async def chat(project_id: uuid.UUID, body: ChatRequest):
     """Send a message to the analytics assistant for a specific project."""
-    service = ChatService()
-    reply = await service.chat(message=body.message, project_id=project_id)
+    reply = await chat_service.chat(message=body.message, project_id=project_id)
     return ChatResponse(reply=reply)

@@ -1,3 +1,4 @@
+import asyncio
 import uuid
 from typing import Any
 
@@ -10,17 +11,19 @@ from app.config.settings import settings
 from app.mcp.server import (
     get_activity_report,
     get_burndown_report,
+    get_project_members,
     get_project_summary,
     get_velocity_report,
 )
 
-MODELS = ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"]
+MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash"]
 
 TOOLS = [
     get_burndown_report,
     get_velocity_report,
     get_activity_report,
     get_project_summary,
+    get_project_members,
 ]
 
 TOOL_REGISTRY = {fn.__name__: fn for fn in TOOLS}
@@ -34,6 +37,7 @@ You can help with:
 - Project status summaries
 
 Rules:
+- When you need data from multiple tools, call all of them in a single turn, not one at a time.
 - Never show UUIDs, IDs, or raw identifiers in your responses. Use names instead.
 - If the user asks about anything else, refuse politely and redirect them to analytics questions.
 - Always use the available tools to fetch real data before answering."""
@@ -62,21 +66,24 @@ class ChatService:
                 )
 
                 while response.function_calls:
-                    tool_results = [
+                    results = await asyncio.gather(
+                        *[
+                            self._call_tool(fc.name, dict(fc.args))
+                            for fc in response.function_calls
+                        ]
+                    )
+
+                    tool_parts = [
                         types.Part(
                             function_response=types.FunctionResponse(
                                 name=fc.name,
-                                response={
-                                    "result": await self._call_tool(
-                                        fc.name, dict(fc.args)
-                                    )
-                                },
+                                response={"result": result},
                             )
                         )
-                        for fc in response.function_calls
+                        for fc, result in zip(response.function_calls, results)
                     ]
 
-                    response = await chat.send_message(tool_results)
+                    response = await chat.send_message(tool_parts)
 
                 return response.text
 
