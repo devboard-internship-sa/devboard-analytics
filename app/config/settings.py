@@ -32,6 +32,8 @@ class Settings(BaseSettings):
 
     DEVBOARD_ISSUE_TRACKER_URL: str
 
+    GEMINI_API_KEY: SecretStr
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
